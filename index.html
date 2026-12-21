@@ -18,74 +18,131 @@
     .empty { color: #aaa; font-size: 15px; }
     .over { background: #ffd6d6; }
     .warn { display: block; font-size: 13px; color: #c00; font-weight: bold; margin-top: 4px; }
+    .error { color: #c00; font-weight: bold; }
   </style>
 </head>
 <body>
   <h1>체육관 사용 시간표</h1>
-  <p class="updated" id="updated"></p>
+  <p class="updated" id="updated">시간표를 불러오는 중...</p>
   <div class="wrap"><table id="timetable"></table></div>
 
   <script>
-    // ▼▼▼ 시간표가 바뀌면 여기만 고치세요 ▼▼▼
-    const updated = "2026년 12월 21일";
+    // ▼▼▼ 2단계에서 복사한 시트 주소를 따옴표 안에 붙여넣으세요 ▼▼▼
+    const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTPe96nF5xskFgbk_jRc6DxK6O3a-dQhwv5UnpI5VNmc2-BmORgckaU_EI4m9D-S2jvnsaurJnAuFWF/pub?gid=0&single=true&output=csv
+";
+    // ▲▲▲ 이 줄 말고는 고칠 필요 없습니다 ▲▲▲
 
-    // 1교시부터 7교시까지 순서대로 7칸입니다.
-    // 두 학급이면 쉼표로 구분하세요. 예: "1-1, 1-2"
-    // 비어 있으면 "" 로 두세요.
-    const schedule = {
-      "월": ["", "", "", "", "3-6, 3-7", "3-8", "3-9"],
-      "화": ["3-5", "", "", "3-3", "", "", ""],
-      "수": ["", "", "", "", "", "", ""],
-      "목": ["", "", "", "", "", "", ""],
-      "금": ["", "", "", "", "", "", ""]
-    };
-    // ▲▲▲ 여기까지 ▲▲▲
-
-    const MAX = 2;                            // 최대 입장 학급 수
+    const MAX = 2;                                  // 최대 입장 학급 수
     const days = ["월", "화", "수", "목", "금"];
     const periods = 7;
-    const todayIndex = new Date().getDay() - 1;   // 월=0 ... 금=4
+    const todayIndex = new Date().getDay() - 1;     // 월=0 ... 금=4
 
-    document.getElementById("updated").textContent = "최종 수정: " + updated;
+    // CSV(쉼표로 구분된 글)를 표 모양 배열로 바꾸는 함수
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
 
-    // 제목 줄
-    let html = "<tr><th>교시</th>";
-    days.forEach((day, i) => {
-      html += `<th class="${i === todayIndex ? 'today' : ''}">${day}</th>`;
-    });
-    html += "</tr>";
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
 
-    // 1~7교시 줄
-    for (let p = 0; p < periods; p++) {
-      html += `<tr><th>${p + 1}교시</th>`;
-
-      days.forEach((day, i) => {
-        const text = (schedule[day] && schedule[day][p]) || "";
-        const classes = text.split(",").map(s => s.trim()).filter(s => s !== "");
-
-        let cellClass = (i === todayIndex) ? "today" : "";
-        let inner = "";
-
-        if (classes.length === 0) {
-          inner = `<span class="empty">비어 있음</span>`;
+        if (inQuotes) {
+          if (ch === '"' && text[i + 1] === '"') {
+            cell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
         } else {
-          classes.forEach(c => {
-            inner += `<span class="class">${c}</span>`;
-          });
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(cell);
+            cell = "";
+          } else if (ch === "\n") {
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = "";
+          } else if (ch !== "\r") {
+            cell += ch;
+          }
         }
+      }
 
-        if (classes.length > MAX) {
-          cellClass += " over";
-          inner += `<span class="warn">정원 초과!</span>`;
-        }
-
-        html += `<td class="${cellClass}">${inner}</td>`;
-      });
-
-      html += "</tr>";
+      row.push(cell);
+      rows.push(row);
+      return rows;
     }
 
-    document.getElementById("timetable").innerHTML = html;
+    // 특수문자를 안전하게 바꾸는 함수
+    function safe(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function draw(rows) {
+      // 9행 B열 = 최종 수정일
+      const updated = (rows[8] && rows[8][1]) ? rows[8][1] : "";
+      document.getElementById("updated").textContent =
+        updated ? "최종 수정: " + updated : "";
+
+      let html = "<tr><th>교시</th>";
+      days.forEach((day, i) => {
+        html += `<th class="${i === todayIndex ? 'today' : ''}">${day}</th>`;
+      });
+      html += "</tr>";
+
+      for (let p = 0; p < periods; p++) {
+        html += `<tr><th>${p + 1}교시</th>`;
+        const row = rows[p + 1] || [];     // 2행부터가 1교시
+
+        days.forEach((day, i) => {
+          const text = row[i + 1] || "";   // B열부터가 월요일
+          const classes = text.split(/[,\/]/)
+            .map(s => s.trim())
+            .filter(s => s !== "");
+
+          let cellClass = (i === todayIndex) ? "today" : "";
+          let inner = "";
+
+          if (classes.length === 0) {
+            inner = `<span class="empty">비어 있음</span>`;
+          } else {
+            classes.forEach(c => {
+              inner += `<span class="class">${safe(c)}</span>`;
+            });
+          }
+
+          if (classes.length > MAX) {
+            cellClass += " over";
+            inner += `<span class="warn">정원 초과!</span>`;
+          }
+
+          html += `<td class="${cellClass}">${inner}</td>`;
+        });
+
+        html += "</tr>";
+      }
+
+      document.getElementById("timetable").innerHTML = html;
+    }
+
+    // 시트 불러오기 (뒤에 시간을 붙여 예전 내용이 남아 보이지 않게 함)
+    fetch(SHEET_URL + "&t=" + Date.now())
+      .then(res => {
+        if (!res.ok) {
+          throw new Error("불러오기 실패");
+        }
+        return res.text();
+      })
+      .then(text => draw(parseCSV(text)))
+      .catch(() => {
+        document.getElementById("updated").innerHTML =
+          '<span class="error">시간표를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</span>';
+      });
   </script>
 </body>
 </html>
