@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>체육관 시간표</title>
+  <style>
+    body { font-family: sans-serif; padding: 16px; margin: 0; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    .updated { color: #555; margin: 0 0 12px; }
+    .wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 520px; }
+    th, td { border: 1px solid #999; padding: 10px 6px; text-align: center; font-size: 18px; }
+    th { background: #e8eefc; }
+    .today { background: #fff3c4; }
+    .class { display: inline-block; margin: 2px; padding: 4px 8px;
+             border: 1px solid #4a6fd1; border-radius: 6px; font-weight: bold; }
+    .empty { color: #aaa; font-size: 15px; }
+    .over { background: #ffd6d6; }
+    .warn { display: block; font-size: 13px; color: #c00; font-weight: bold; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>체육관 사용 시간표</h1>
+  <p class="updated" id="updated"></p>
+  <div class="wrap"><table id="timetable"></table></div>
+
+  <script>
+    // ▼▼▼ 시간표가 바뀌면 여기만 고치세요 ▼▼▼
+    const updated = "2026년 12월 21일";
+
+    // 1교시부터 7교시까지 순서대로 7칸입니다.
+    // 두 학급이면 쉼표로 구분하세요. 예: "1-1, 1-2"
+    // 비어 있으면 "" 로 두세요.
+    const schedule = {
+      "월": ["", "", "", "", "3-6, 3-7", "3-8", "3-9"],
+      "화": ["", "", "", "", "", "", ""],
+      "수": ["", "", "", "", "", "", ""],
+      "목": ["", "", "", "", "", "", ""],
+      "금": ["", "", "", "", "", "", ""]
+    };
+    // ▲▲▲ 여기까지 ▲▲▲
+
+    const MAX = 2;                            // 최대 입장 학급 수
+    const days = ["월", "화", "수", "목", "금"];
+    const periods = 7;
+    const todayIndex = new Date().getDay() - 1;   // 월=0 ... 금=4
+
+    document.getElementById("updated").textContent = "최종 수정: " + updated;
+
+    // 제목 줄
+    let html = "<tr><th>교시</th>";
+    days.forEach((day, i) => {
+      html += `<th class="${i === todayIndex ? 'today' : ''}">${day}</th>`;
+    });
+    html += "</tr>";
+
+    // 1~7교시 줄
+    for (let p = 0; p < periods; p++) {
+      html += `<tr><th>${p + 1}교시</th>`;
+
+      days.forEach((day, i) => {
+        const text = (schedule[day] && schedule[day][p]) || "";
+        const classes = text.split(",").map(s => s.trim()).filter(s => s !== "");
+
+        let cellClass = (i === todayIndex) ? "today" : "";
+        let inner = "";
+
+        if (classes.length === 0) {
+          inner = `<span class="empty">비어 있음</span>`;
+        } else {
+          classes.forEach(c => {
+            inner += `<span class="class">${c}</span>`;
+          });
+        }
+
+        if (classes.length > MAX) {
+          cellClass += " over";
+          inner += `<span class="warn">정원 초과!</span>`;
+        }
+
+        html += `<td class="${cellClass}">${inner}</td>`;
+      });
+
+      html += "</tr>";
+    }
+
+    document.getElementById("timetable").innerHTML = html;
+  </script>
+</body>
+</html>
